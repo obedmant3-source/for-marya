@@ -64,7 +64,7 @@ var phaseStart = 0;
 var typingDur = 0, holdDur = 0, eraseDur = 0;
 var phraseIdx = 0;
 var useVideo = false;
-var smallFont = 6;
+var smallFont = 9; // УВЕЛИЧИЛ с 6 до 9 - чётче
 var keepText = false;
 
 roseVideo.addEventListener('loadeddata', function(){ useVideo = true; });
@@ -78,11 +78,9 @@ function buildParticles(text, isLast) {
   octx.textBaseline = 'alphabetic';
   var words = text.split(' ');
   
-  // Максимальная ширина - 80% экрана (оставляем отступы)
   var maxW = W * 0.80;
   var maxLinesH = isLast ? H * 0.16 : H * 0.65;
   
-  // Начальный размер шрифта - МЕНЬШЕ для телефона
   var fontSize = isLast ? Math.min(W * 0.065, 28) : Math.min(W * 0.075, 32);
   
   function wrap(fs) {
@@ -101,7 +99,6 @@ function buildParticles(text, isLast) {
     return res;
   }
   
-  // Уменьшаем шрифт пока всё не влезет
   var lines, lh;
   while (fontSize > 10) {
     lines = wrap(fontSize);
@@ -117,8 +114,8 @@ function buildParticles(text, isLast) {
     fontSize -= 1;
   }
   
-  smallFont = Math.max(4, Math.min(7, Math.round(fontSize / 5)));
-  var step = Math.max(2, Math.round(smallFont * 0.5));
+  smallFont = Math.max(7, Math.min(10, Math.round(fontSize / 4))); // УВЕЛИЧИЛ
+  var step = Math.max(3, Math.round(smallFont * 0.7)); // УВЕЛИЧИЛ шаг - реже точки, но чётче
   
   var totalH = lines.length * lh;
   var startY;
@@ -175,7 +172,8 @@ function drawParticles(now) {
   if (!keepText) mctx.clearRect(0, 0, W, H);
   mctx.textAlign = 'center';
   mctx.textBaseline = 'middle';
-  mctx.globalCompositeOperation = 'lighter';
+  
+  // УБРАЛ lighter режим - текст чётче без свечения
   for (var i = 0; i < particles.length; i++) {
     var p = particles[i];
     if (phase === 'typing') {
@@ -192,12 +190,16 @@ function drawParticles(now) {
       p.x = p.tx + p.ex * te; p.y = p.ty + p.ey * te;
     }
     if (p.alpha > 0.02) {
-      mctx.fillStyle = 'hsla(340,75%,85%,' + p.alpha + ')';
+      // ЯРЧЕ И НАСЫЩЕННЕЕ цвет
+      mctx.fillStyle = 'hsla(340, 90%, 88%, ' + p.alpha + ')';
       mctx.font = 'bold ' + smallFont + 'px Arial';
+      // Добавил тень для контраста на чёрном
+      mctx.shadowColor = 'rgba(255, 100, 150, 0.3)';
+      mctx.shadowBlur = 2;
       mctx.fillText(p.char, p.x, p.y);
+      mctx.shadowBlur = 0;
     }
   }
-  mctx.globalCompositeOperation = 'source-over';
   mctx.textAlign = 'left';
   mctx.textBaseline = 'alphabetic';
   
