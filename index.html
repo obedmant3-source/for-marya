@@ -64,7 +64,7 @@ var phaseStart = 0;
 var typingDur = 0, holdDur = 0, eraseDur = 0;
 var phraseIdx = 0;
 var useVideo = false;
-var smallFont = 9; // УВЕЛИЧИЛ с 6 до 9 - чётче
+var smallFont = 6;
 var keepText = false;
 
 roseVideo.addEventListener('loadeddata', function(){ useVideo = true; });
@@ -77,60 +77,50 @@ function buildParticles(text, isLast) {
   octx.fillStyle = '#fff';
   octx.textBaseline = 'alphabetic';
   var words = text.split(' ');
-  
-  var maxW = W * 0.80;
-  var maxLinesH = isLast ? H * 0.16 : H * 0.65;
-  
-  var fontSize = isLast ? Math.min(W * 0.065, 28) : Math.min(W * 0.075, 32);
-  
+
+  var maxW = W * 0.82;
+  var maxLinesH = isLast ? H * 0.24 : H * 0.62;
+
+  // Большой шрифт - крупнее, чтобы форма читалась
+  var fontSize = isLast ? Math.min(W * 0.085, 30) : Math.min(W * 0.10, 36);
+
   function wrap(fs) {
     octx.font = 'bold ' + fs + 'px Arial, sans-serif';
     var res = []; var cur = '';
     for (var i = 0; i < words.length; i++) {
       var test = cur ? cur + ' ' + words[i] : words[i];
-      if (octx.measureText(test).width > maxW && cur) { 
-        res.push(cur); 
-        cur = words[i]; 
-      } else {
-        cur = test;
-      }
+      if (octx.measureText(test).width > maxW && cur) { res.push(cur); cur = words[i]; }
+      else cur = test;
     }
     if (cur) res.push(cur);
     return res;
   }
-  
+
   var lines, lh;
-  while (fontSize > 10) {
+  while (fontSize > 18) {
     lines = wrap(fontSize);
-    lh = fontSize * 1.3;
+    lh = fontSize * 1.35;
     var ok = true;
     for (var i = 0; i < lines.length; i++) {
-      if (octx.measureText(lines[i]).width > maxW) { 
-        ok = false; 
-        break; 
-      }
+      if (octx.measureText(lines[i]).width > maxW) { ok = false; break; }
     }
     if (ok && lines.length * lh <= maxLinesH) break;
     fontSize -= 1;
   }
-  
-  smallFont = Math.max(7, Math.min(10, Math.round(fontSize / 4))); // УВЕЛИЧИЛ
-  var step = Math.max(3, Math.round(smallFont * 0.7)); // УВЕЛИЧИЛ шаг - реже точки, но чётче
-  
+
+  // Мелкие буквы: фикс по экрану, шаг = размеру (НЕТ наложения!)
+  smallFont = Math.max(6, Math.round(W * 0.017));
+  var step = smallFont;
+
   var totalH = lines.length * lh;
-  var startY;
-  if (isLast) {
-    startY = H * 0.05 + fontSize;
-  } else {
-    startY = (H - totalH) / 2 + fontSize;
-  }
-  
+  var startY = isLast ? (H * 0.06 + fontSize) : ((H - totalH) / 2 + fontSize);
+
   octx.font = 'bold ' + fontSize + 'px Arial, sans-serif';
   for (var k = 0; k < lines.length; k++) {
     var lw = octx.measureText(lines[k]).width;
     octx.fillText(lines[k], (W - lw) / 2, startY + k * lh);
   }
-  
+
   var data = octx.getImageData(0, 0, W, H).data;
   var pts = [];
   for (var y = 0; y < H; y += step) {
@@ -139,21 +129,20 @@ function buildParticles(text, isLast) {
     }
   }
   pts.sort(function(p, q){ return (p.ty - q.ty) || (p.tx - q.tx); });
-  var per = Math.max(0.3, Math.min(2, 1000 / (pts.length || 1)));
+  var per = Math.max(0.3, Math.min(1.8, 1100 / (pts.length || 1)));
   typingDur = pts.length * per + 200;
   holdDur = 5000;
   eraseDur = 800;
-  
+
   var res = [];
   for (var m = 0; m < pts.length; m++) {
     res.push({
       tx: pts[m].tx, ty: pts[m].ty,
-      x: pts[m].tx + (Math.random() - 0.5) * W * 0.5,
-      y: pts[m].ty + (Math.random() - 0.5) * H * 0.5,
+      x: pts[m].tx + (Math.random() - 0.5) * W * 0.6,
+      y: pts[m].ty + (Math.random() - 0.5) * H * 0.6,
       char: POOL[Math.floor(Math.random() * POOL.length)],
-      delay: m * per,
-      alpha: 0,
-      ex: (Math.random() - 0.5) * 60, ey: (Math.random() - 0.5) * 60
+      delay: m * per, alpha: 0,
+      ex: (Math.random() - 0.5) * 80, ey: (Math.random() - 0.5) * 80
     });
   }
   return res;
@@ -172,8 +161,7 @@ function drawParticles(now) {
   if (!keepText) mctx.clearRect(0, 0, W, H);
   mctx.textAlign = 'center';
   mctx.textBaseline = 'middle';
-  
-  // УБРАЛ lighter режим - текст чётче без свечения
+  // БЕЗ lighter и БЕЗ shadow - чистый контраст, без наложения
   for (var i = 0; i < particles.length; i++) {
     var p = particles[i];
     if (phase === 'typing') {
@@ -190,36 +178,23 @@ function drawParticles(now) {
       p.x = p.tx + p.ex * te; p.y = p.ty + p.ey * te;
     }
     if (p.alpha > 0.02) {
-      // ЯРЧЕ И НАСЫЩЕННЕЕ цвет
       mctx.fillStyle = 'hsla(340, 90%, 88%, ' + p.alpha + ')';
-      mctx.font = 'bold ' + smallFont + 'px Arial';
-      // Добавил тень для контраста на чёрном
-      mctx.shadowColor = 'rgba(255, 100, 150, 0.3)';
-      mctx.shadowBlur = 2;
+      mctx.font = 'bold ' + smallFont + 'px Arial, sans-serif';
       mctx.fillText(p.char, p.x, p.y);
-      mctx.shadowBlur = 0;
     }
   }
   mctx.textAlign = 'left';
   mctx.textBaseline = 'alphabetic';
-  
+
   if (phase === 'typing' && elapsed >= typingDur) {
     for (var f = 0; f < particles.length; f++) {
-      particles[f].x = particles[f].tx;
-      particles[f].y = particles[f].ty;
-      particles[f].alpha = 1;
+      particles[f].x = particles[f].tx; particles[f].y = particles[f].ty; particles[f].alpha = 1;
     }
     if (phraseIdx === PHRASES.length - 1) {
-      keepText = true;
-      phase = 'rose';
-      showRose();
-    } else {
-      phase = 'hold'; phaseStart = now;
-    }
+      keepText = true; phase = 'rose'; showRose();
+    } else { phase = 'hold'; phaseStart = now; }
   }
-  else if (phase === 'hold' && elapsed >= holdDur) {
-    phase = 'erase'; phaseStart = now;
-  }
+  else if (phase === 'hold' && elapsed >= holdDur) { phase = 'erase'; phaseStart = now; }
   else if (phase === 'erase' && elapsed >= eraseDur) {
     if (phraseIdx < PHRASES.length - 1) startPhrase(phraseIdx + 1);
   }
